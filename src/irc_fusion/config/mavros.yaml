@@ -1,0 +1,35 @@
+# MAVROS node parameters for Cube Orange+ running ArduPilot
+# Based on the system apm_config.yaml with minimal overrides.
+#
+# Serial port: /dev/ttyACM0 is used by the Cube Orange+ USB connection.
+# If GPS (Reach M2) also uses /dev/ttyACM0, the Cube must be on a
+# different port (e.g. /dev/ttyACM1 or /dev/ttyUSB0).
+# Adjust 'fcu_url' in the launch file accordingly.
+
+/**:
+  ros__parameters:
+    startup_px4_usb_quirk: false
+
+/**/sys:
+  ros__parameters:
+    min_voltage: [10.0]
+    disable_diag: false
+    heartbeat_rate: 1.0
+    heartbeat_mav_type: "ONBOARD_CONTROLLER"
+    conn_timeout: 30.0
+
+/**/time:
+  ros__parameters:
+    time_ref_source: "fcu"
+    timesync_mode: MAVLINK
+    timesync_avg_alpha: 0.6
+    timesync_rate: 10.0
+    system_time_rate: 1.0
+
+/**/imu:
+  ros__parameters:
+    frame_id: "base_link"
+    linear_acceleration_stdev: 0.0003
+    angular_velocity_stdev: 0.00001
+    orientation_stdev: 0.001
+    mag_stdev: 0.0001

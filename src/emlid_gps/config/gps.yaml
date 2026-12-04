@@ -1,0 +1,4 @@
+nmea_navsat_driver:
+  ros__parameters:
+    frame_id: "gps_link"
+    use RMC: true

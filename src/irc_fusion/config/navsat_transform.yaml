@@ -1,0 +1,49 @@
+# navsat_transform_node config
+#
+# Converts /fix (NavSatFix, WGS84) → odometry/gps (Odometry, local ENU metres)
+# Uses /mavros/imu/data for initial heading.
+#
+# Topic remappings (set in launch file):
+#   imu/data  ← /mavros/imu/data
+#   gps/fix   ← /fix
+#   odometry/filtered  ← odometry/filtered  (from ekf_node, for yaw)
+#
+# Magnetic declination for India (approximate, in radians):
+#   Declination ≈ -1° to -2° depending on location.
+#   Set 0.0 if your IMU already compensates for declination.
+#   Adjust magnetic_declination_radians for your competition site.
+#
+# yaw_offset: MAVROS IMU publishes in ENU convention, facing East = 0 rad.
+#   ArduPilot reports heading in NED (North = 0).
+#   MAVROS converts NED → ENU automatically, so yaw_offset = 0.0 is correct
+#   IF the IMU is mounted with X forward and Z up (standard).
+#   If yaw is off by 90°, set yaw_offset: 1.5707963 (π/2).
+
+navsat_transform_node:
+  ros__parameters:
+    frequency: 10.0
+    delay: 3.0
+
+    # Magnetic declination for your competition site in radians.
+    # India (approx): -0.0349 rad (-2°). Set 0.0 if IMU handles it.
+    magnetic_declination_radians: 0.0
+
+    # Offset added to IMU yaw so that 0 = East (ENU standard).
+    # MAVROS already outputs ENU yaw, so this should be 0.
+    yaw_offset: 0.0
+
+    zero_altitude: true
+
+    # Broadcast the Cartesian (UTM) ↔ map transform for rviz/tf
+    broadcast_cartesian_transform: true
+    broadcast_cartesian_transform_as_parent_frame: false
+
+    # Re-publish the fused state as a filtered NavSatFix (optional, useful for debugging)
+    publish_filtered_gps: false
+
+    # Get heading from odometry/filtered (EKF output) instead of raw IMU.
+    # Keep false initially — only enable after verifying EKF yaw is stable.
+    use_odometry_yaw: false
+
+    # Set to false: use the first GPS fix as the datum automatically.
+    wait_for_datum: false
