@@ -34,6 +34,8 @@ setup(
     license='Apache-2.0',
     tests_require=['pytest'],
     entry_points={
-        'console_scripts': [],
+        'console_scripts': [
+            'emlid_nmea_driver = emlid_gps.emlid_nmea_driver:main',
+        ],
     },
 )

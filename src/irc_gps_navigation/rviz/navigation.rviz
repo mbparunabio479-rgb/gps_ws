@@ -1,0 +1,129 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+    Property Tree Widget:
+      Expanded:
+        - /Global Options1
+        - /Status1
+    Tree Height: 850
+Visualization Manager:
+  Class: ""
+  Displays:
+    - Alpha: 0.5
+      Cell Size: 1
+      Class: rviz_default_plugins/Grid
+      Color: 160; 160; 164
+      Enabled: true
+      Name: Grid
+      Plane: XY
+      Plane Cell Count: 40
+      Reference Frame: odom
+      Value: true
+    - Class: rviz_default_plugins/TF
+      Enabled: true
+      Frame Timeout: 15
+      Marker Scale: 0.5
+      Name: TF
+      Show Arrows: true
+      Show Axes: true
+      Show Names: true
+      Value: true
+    - Alpha: 1
+      Class: rviz_default_plugins/RobotModel
+      Description Source: Topic
+      Description Topic:
+        Value: /robot_description
+      Enabled: true
+      Name: RobotModel
+      Visual Enabled: true
+      Value: true
+    - Class: rviz_default_plugins/Odometry
+      Angle Tolerance: 0.1
+      Covariance:
+        Orientation:
+          Alpha: 0.4
+          Color: 255; 255; 127
+          Value: false
+        Position:
+          Alpha: 0.3
+          Color: 204; 51; 204
+          Value: true
+      Enabled: true
+      Keep: 100
+      Name: Filtered Odometry
+      Position Tolerance: 0.05
+      Shape:
+        Alpha: 1
+        Axes Length: 0.5
+        Axes Radius: 0.04
+        Color: 0; 255; 0
+        Head Length: 0.15
+        Head Radius: 0.07
+        Shaft Length: 0.4
+        Shaft Radius: 0.03
+        Value: Arrow
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /odometry/filtered
+      Value: true
+    - Class: rviz_default_plugins/Pose
+      Axes Length: 0.6
+      Axes Radius: 0.05
+      Color: 255; 85; 0
+      Enabled: true
+      Name: GPS Current Pose
+      Shape: Arrow
+      Topic:
+        Value: /gps/current_pose
+      Value: true
+    - Class: rviz_default_plugins/Pose
+      Axes Length: 0.8
+      Axes Radius: 0.06
+      Color: 255; 0; 0
+      Enabled: true
+      Name: GPS Goal Pose
+      Shape: Axes
+      Topic:
+        Value: /gps/goal_pose
+      Value: true
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: Navigation Markers
+      Namespaces:
+        goal_line: true
+        goal_marker: true
+        goal_tolerance: true
+        rover_heading: true
+        rover_trail: true
+        status_text: true
+      Topic:
+        Value: /navigation/markers
+      Value: true
+  Enabled: true
+  Global Options:
+    Background Color: 48; 48; 48
+    Fixed Frame: odom
+    Frame Rate: 30
+  Name: root
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+    - Class: rviz_default_plugins/Select
+    - Class: rviz_default_plugins/FocusCamera
+    - Class: rviz_default_plugins/Measure
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 12.0
+      Focal Point:
+        X: 0
+        Y: 0
+        Z: 0
+      Name: Current View
+      Pitch: 0.9
+      Target Frame: base_link
+      Value: Orbit (rviz_default_plugins)
+      Yaw: 0.785

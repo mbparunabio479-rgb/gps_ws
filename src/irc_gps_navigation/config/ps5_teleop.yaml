@@ -1,0 +1,23 @@
+teleop_twist_joy_node:
+  ros__parameters:
+    # Direct stick drive (L2/R2 on DualSense Linux map to analog axes[2]/axes[5])
+    # SDL2 joy_node DualSense sign convention:
+    #   Left Stick UP    -> axes[1] = -1.0  (negated scale -> +linear.x forward)
+    #   Right Stick LEFT -> axes[3] = -1.0  (negated scale -> +angular.z CCW/left)
+    require_enable_button: false
+    enable_button: 4        # L1 shoulder button (unused when require_enable_button is false)
+    enable_turbo_button: 5  # R1 shoulder button (optional turbo)
+
+    axis_linear:
+      x: 1                  # Left stick vertical (Front / Back)
+    scale_linear:
+      x: -0.30
+    scale_linear_turbo:
+      x: -0.50
+
+    axis_angular:
+      yaw: 3                # Right stick horizontal (Left / Right)
+    scale_angular:
+      yaw: -0.30
+    scale_angular_turbo:
+      yaw: -0.50

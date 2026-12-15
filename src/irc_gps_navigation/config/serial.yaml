@@ -1,0 +1,24 @@
+serial_bridge:
+  ros__parameters:
+    # ESP32-S3 USB serial settings (prefer /dev/serial/by-id/... in production)
+    esp32_port: "/dev/ttyUSB0"
+    esp32_baud: 115200
+    dry_run: false
+    send_rate_hz: 20.0
+    cmd_vel_timeout: 0.5
+    esp32_rx_timeout: 1.0
+    reconnect_interval_sec: 2.0
+    teleop_passthrough: false
+
+    # Rover physical geometry (verified from cac_rover.urdf)
+    wheel_radius: 0.1025
+    wheel_separation: 0.5356
+
+    # Independently calibrated autonomous velocity scaling
+    # Normalized command = (cmd_vel / max_speed) * cmd_scale -> clamped [-1.0, 1.0]
+    max_linear_speed: 0.30
+    max_angular_speed: 0.30
+    linear_cmd_scale: 1.0
+    angular_cmd_scale: 1.0
+    invert_linear: false
+    invert_angular: false

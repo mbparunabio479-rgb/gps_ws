@@ -1,0 +1,24 @@
+navigation_controller:
+  ros__parameters:
+    # Sensor staleness timeouts (seconds) — relaxed for direct Reach / SINGLE testing
+    position_update_timeout: 10.0
+    imu_update_timeout: 3.0
+    gga_quality_timeout: 10.0
+
+    # Required GPS solution quality:
+    #   "RTK_FIX"   -> GGA quality 4 only (recommended for 0.05 m competition target)
+    #   "RTK_FLOAT" -> GGA quality 4 or 5
+    #   "DGPS"      -> GGA quality 2, 4, 5, or 9
+    #   "ANY_FIX"   -> Any valid fix including SINGLE (GPS_3D, GGA=1)
+    min_gps_quality: "ANY_FIX"
+    max_position_covariance: 0.0
+    require_explicit_gga_for_rtk: true
+
+    # Pixhawk Cube Orange+ heading calibration (ROS ENU: 0=East, +90=North)
+    yaw_offset_deg: 0.0
+    magnetic_declination_deg: 0.0
+
+heading_calibrator:
+  ros__parameters:
+    yaw_offset_deg: 0.0
+    magnetic_declination_deg: 0.0

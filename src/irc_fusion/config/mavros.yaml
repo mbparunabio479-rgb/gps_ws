@@ -1,10 +1,7 @@
 # MAVROS node parameters for Cube Orange+ running ArduPilot
-# Based on the system apm_config.yaml with minimal overrides.
 #
-# Serial port: /dev/ttyACM0 is used by the Cube Orange+ USB connection.
-# If GPS (Reach M2) also uses /dev/ttyACM0, the Cube must be on a
-# different port (e.g. /dev/ttyACM1 or /dev/ttyUSB0).
-# Adjust 'fcu_url' in the launch file accordingly.
+# Serial port is configured via the 'cube_port' and 'cube_baud' launch arguments
+# (never assume fixed USB enumeration; prefer /dev/serial/by-id/... udev symlinks).
 
 /**:
   ros__parameters:
@@ -28,8 +25,10 @@
 
 /**/imu:
   ros__parameters:
-    frame_id: "base_link"
-    linear_acceleration_stdev: 0.0003
-    angular_velocity_stdev: 0.00001
-    orientation_stdev: 0.001
-    mag_stdev: 0.0001
+    frame_id: "imu_link"
+    # Realistic covariances for Cube Orange+ mounted near high-current motor wiring.
+    # Overly tiny stdevs (e.g. 1e-5) make the EKF overconfident in compass/IMU yaw.
+    linear_acceleration_stdev: 0.05
+    angular_velocity_stdev: 0.01
+    orientation_stdev: 0.05
+    mag_stdev: 0.01

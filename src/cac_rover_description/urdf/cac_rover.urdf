@@ -1,0 +1,610 @@
+<?xml version='1.0' encoding='utf-8'?>
+<robot name="cac_rover">
+
+  <!-- REP-103 root frame: +X Forward, +Y Left, +Z Up -->
+  <link name="base_link" />
+
+  <!-- Rotate CAD chassis frame (+Y Forward, -X Left, +Z Up) by -90 deg about Z
+       so base_link strictly follows REP-103 (+X Forward, +Y Left, +Z Up). -->
+  <joint name="base_to_chassis_rep103" type="fixed">
+    <parent link="base_link" />
+    <child link="chassis_link" />
+    <origin xyz="0 0 0" rpy="0 0 -1.5707963267948966" />
+  </joint>
+
+  <link name="chassis_link">
+    <visual>
+      <geometry>
+        <mesh filename="package://cac_rover_description/meshes/components/chassis.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="chassis_gray">
+        <color rgba="0.55 0.58 0.62 1" />
+      </material>
+    </visual>
+
+    <collision>
+      <origin xyz="-0.0120967 -0.0649987 0.04164644" />
+      <geometry>
+        <box size="0.3295 0.684 0.083293" />
+      </geometry>
+    </collision>
+  </link>
+
+
+  
+
+  <link name="wheel_1">
+    <visual>
+      <geometry>
+        <mesh filename="package://cac_rover_description/meshes/components/wheel_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="wheel_black">
+        <color rgba="0.12 0.12 0.12 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 1.5707963 0" />
+      <geometry>
+        <cylinder radius="0.1025" length="0.100" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="wheel_2">
+    <visual>
+      <geometry>
+        <mesh filename="package://cac_rover_description/meshes/components/wheel_2.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="wheel_black">
+        <color rgba="0.12 0.12 0.12 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 1.5707963 0" />
+      <geometry>
+        <cylinder radius="0.1025" length="0.100" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="wheel_3">
+    <visual>
+      <geometry>
+        <mesh filename="package://cac_rover_description/meshes/components/wheel_3.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="wheel_black">
+        <color rgba="0.12 0.12 0.12 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 1.5707963 0" />
+      <geometry>
+        <cylinder radius="0.1025" length="0.100" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="wheel_4">
+    <visual>
+      <geometry>
+        <mesh filename="package://cac_rover_description/meshes/components/wheel_4.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="wheel_black">
+        <color rgba="0.12 0.12 0.12 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 1.5707963 0" />
+      <geometry>
+        <cylinder radius="0.1025" length="0.100" />
+      </geometry>
+    </collision>
+  </link>
+
+
+  
+
+  <link name="motor_1">
+    <visual>
+      <geometry>
+        <mesh filename="package://cac_rover_description/meshes/components/motor_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </visual>
+    <collision>
+      <geometry>
+        <box size="0.12166 0.126205 0.080" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="motor_2">
+    <visual>
+      <geometry>
+        <mesh filename="package://cac_rover_description/meshes/components/motor_2.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </visual>
+    <collision>
+      <geometry>
+        <box size="0.12166 0.126205 0.080" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="motor_3">
+    <visual>
+      <geometry>
+        <mesh filename="package://cac_rover_description/meshes/components/motor_3.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </visual>
+    <collision>
+      <geometry>
+        <box size="0.12166 0.126205 0.080" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="motor_4">
+    <visual>
+      <geometry>
+        <mesh filename="package://cac_rover_description/meshes/components/motor_4.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </visual>
+    <collision>
+      <geometry>
+        <box size="0.12166 0.126205 0.080" />
+      </geometry>
+    </collision>
+  </link>
+
+
+  
+
+  <link name="bracket_1">
+    <visual>
+      <geometry>
+        <mesh filename="package://cac_rover_description/meshes/components/bracket_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </visual>
+    <collision>
+      <geometry>
+        <box size="0.0262 0.0582 0.0447" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="bracket_2">
+    <visual>
+      <geometry>
+        <mesh filename="package://cac_rover_description/meshes/components/bracket_2.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </visual>
+    <collision>
+      <geometry>
+        <box size="0.0262 0.0582 0.0447" />
+      </geometry>
+    </collision>
+  </link>
+
+
+  
+
+  <link name="clevis_1">
+    <visual>
+      <geometry>
+        <mesh filename="package://cac_rover_description/meshes/components/clevis_1.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </visual>
+    <collision>
+      <geometry>
+        <box size="0.030 0.034754 0.033480" />
+      </geometry>
+    </collision>
+  </link>
+
+  <link name="clevis_2">
+    <visual>
+      <geometry>
+        <mesh filename="package://cac_rover_description/meshes/components/clevis_2.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+    </visual>
+    <collision>
+      <geometry>
+        <box size="0.030 0.034949 0.033692" />
+      </geometry>
+    </collision>
+  </link>
+
+
+  
+
+  <link name="actuator_1_housing">
+    <visual>
+      <geometry>
+        <mesh filename="package://cac_rover_description/meshes/components/actuator_1_housing.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="actuator_housing_gray">
+        <color rgba="0.65 0.68 0.72 1" />
+      </material>
+    </visual>
+    <collision>
+      <geometry>
+        <box size="0.051 0.331740 0.109294" />
+      </geometry>
+    </collision>
+  </link>
+
+
+  
+
+  <link name="actuator_1_rod">
+    <visual>
+      <geometry>
+        <mesh filename="package://cac_rover_description/meshes/components/actuator_1_rod.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="actuator_rod_gray">
+        <color rgba="0.65 0.68 0.72 1" />
+      </material>
+    </visual>
+    <collision>
+      <geometry>
+        <box size="0.021997 0.415093 0.099325" />
+      </geometry>
+    </collision>
+  </link>
+
+
+  
+
+  <link name="actuator_2_housing">
+    <visual>
+      <geometry>
+        <mesh filename="package://cac_rover_description/meshes/components/actuator_2_housing.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="actuator_housing_gray">
+        <color rgba="0.65 0.68 0.72 1" />
+      </material>
+    </visual>
+    <collision>
+      <geometry>
+        <box size="0.051 0.331489 0.110065" />
+      </geometry>
+    </collision>
+  </link>
+
+
+  
+
+  <link name="actuator_2_rod">
+    <visual>
+      <geometry>
+        <mesh filename="package://cac_rover_description/meshes/components/actuator_2_rod.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+      <material name="actuator_rod_gray">
+        <color rgba="0.65 0.68 0.72 1" />
+      </material>
+    </visual>
+    <collision>
+      <geometry>
+        <box size="0.021997 0.418191 0.103614" />
+      </geometry>
+    </collision>
+  </link>
+
+
+  
+
+  <joint name="wheel_1_joint" type="continuous">
+    <parent link="chassis_link" />
+    <child link="wheel_1" />
+    <origin xyz="-0.279425 -0.295099 -0.025000" />
+    <axis xyz="1 0 0" />
+  </joint>
+
+  <joint name="wheel_2_joint" type="continuous">
+    <parent link="chassis_link" />
+    <child link="wheel_2" />
+    <origin xyz="-0.279425 0.174901 -0.025000" />
+    <axis xyz="1 0 0" />
+  </joint>
+
+  <joint name="wheel_3_joint" type="continuous">
+    <parent link="chassis_link" />
+    <child link="wheel_3" />
+    <origin xyz="0.255231 0.175101 -0.025000" />
+    <axis xyz="1 0 0" />
+  </joint>
+
+  <joint name="wheel_4_joint" type="continuous">
+    <parent link="chassis_link" />
+    <child link="wheel_4" />
+    <origin xyz="0.257231 -0.296899 -0.024972" />
+    <axis xyz="1 0 0" />
+  </joint>
+
+
+  
+
+  <joint name="motor_1_joint" type="fixed">
+    <parent link="chassis_link" />
+    <child link="motor_1" />
+    <origin xyz="0.168001 0.174999 -0.010000" />
+  </joint>
+
+  <joint name="motor_2_joint" type="fixed">
+    <parent link="chassis_link" />
+    <child link="motor_2" />
+    <origin xyz="0.170001 -0.297001 -0.010000" />
+  </joint>
+
+  <joint name="motor_3_joint" type="fixed">
+    <parent link="chassis_link" />
+    <child link="motor_3" />
+    <origin xyz="-0.192194 -0.294997 -0.010000" />
+  </joint>
+
+  <joint name="motor_4_joint" type="fixed">
+    <parent link="chassis_link" />
+    <child link="motor_4" />
+    <origin xyz="-0.192194 0.175003 -0.010000" />
+  </joint>
+
+
+  
+
+  <joint name="bracket_1_joint" type="fixed">
+    <parent link="chassis_link" />
+    <child link="bracket_1" />
+    <origin xyz="0.131653 0.061001 0.061847" />
+  </joint>
+
+  <joint name="bracket_2_joint" type="fixed">
+    <parent link="chassis_link" />
+    <child link="bracket_2" />
+    <origin xyz="-0.155847 0.061001 0.061847" />
+  </joint>
+
+
+  
+
+
+
+
+<joint name="clevis_1_joint" type="fixed">
+  <parent link="actuator_1_rod" />
+  <child link="clevis_1" />
+  <origin xyz="0.000320700 -0.206720500 0.039367700" rpy="0 0 0" />
+</joint>
+
+
+<joint name="clevis_2_joint" type="fixed">
+  <parent link="actuator_2_rod" />
+  <child link="clevis_2" />
+  <origin xyz="0.000000000 -0.208093100 0.041995100" rpy="0 0 0" />
+</joint>
+  
+
+<joint name="actuator_1_housing_mount" type="fixed">
+    <parent link="bracket_1" />
+    <child link="actuator_1_housing" />
+    <origin xyz="-0.000400000 -0.173828000 0.048313000" rpy="0 0 0" />
+</joint>
+  <joint name="actuator_1_prismatic_joint" type="prismatic">
+    <parent link="actuator_1_housing" />
+    <child link="actuator_1_rod" />
+    <origin xyz="0.000000000 -0.091788646 0.012247700" rpy="0 0 0" />
+    <axis xyz="0 -1 0" />
+    <limit lower="0.0" upper="0.2" effort="1000" velocity="0.02" />
+  </joint>
+
+
+  
+
+<joint name="actuator_2_housing_mount" type="fixed">
+    <parent link="bracket_2" />
+    <child link="actuator_2_housing" />
+    <origin xyz="0.000400000 -0.173632000 0.048869000" rpy="0 0 0" />
+</joint>
+<joint name="actuator_2_prismatic_joint" type="prismatic">
+  <parent link="actuator_2_housing" />
+  <child link="actuator_2_rod" />
+  <origin xyz="0 -0.093377779 0.014191887" />
+  <axis xyz="0 -1 0" />
+  <limit lower="0.0" upper="0.2" effort="1000" velocity="0.02" />
+  <mimic joint="actuator_1_prismatic_joint" multiplier="1.0" offset="0.0" />
+</joint>
+
+
+<link name="bucket_assembly">
+  <visual>
+    
+    <origin xyz="0.011347 0.385155 -0.067514" rpy="0 0 0" />
+
+    <geometry>
+      <mesh filename="package://cac_rover_description/meshes/components/configuration_1.stl" scale="0.001 0.001 0.001" />
+    </geometry>
+
+    <material name="bucket_gray">
+      <color rgba="0.55 0.55 0.58 1" />
+    </material>
+  </visual>
+</link>
+
+<link name="actuator_cross_shaft">
+  <visual>
+    <origin xyz="0 0 0" rpy="0 1.5707963 0" />
+    <geometry>
+      <cylinder radius="0.005" length="0.287" />
+    </geometry>
+    <material name="shaft_metal">
+      <color rgba="0.65 0.65 0.68 1" />
+    </material>
+  </visual>
+</link>
+
+<joint name="actuator_cross_shaft_joint" type="fixed">
+  <parent link="bucket_assembly" />
+  <child link="actuator_cross_shaft" />
+  <origin xyz="0 -0.036748 0.097622" rpy="0 0 0" />
+</joint>
+<joint name="bucket_pivot_joint" type="revolute">
+  <parent link="chassis_link" />
+  <child link="bucket_assembly" />
+
+  
+  <origin xyz="-0.011347 -0.385155 0.067514" rpy="0 0 0" />
+
+  
+  <axis xyz="1 0 0" />
+
+  <limit lower="0.0" upper="1.745329" effort="1000" velocity="0.5" />
+<mimic joint="actuator_1_prismatic_joint" multiplier="8.726646" offset="0.0" />
+</joint>
+  
+
+  <link name="zed2i_camera">
+
+    <visual>
+      
+      <origin xyz="0.036654 -0.017652 -0.006389" rpy="0 0 0" />
+
+      <geometry>
+        <mesh filename="package://cac_rover_description/meshes/components/zed2i.stl" scale="0.001 0.001 0.001" />
+      </geometry>
+
+      <material name="zed2i_black">
+        <color rgba="0.1 0.1 0.1 1" />
+      </material>
+    </visual>
+
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <box size="0.17525 0.05572 0.03025" />
+      </geometry>
+    </collision>
+
+  </link>
+
+
+  
+
+  <joint name="zed2i_camera_joint" type="fixed">
+
+    <parent link="chassis_link" />
+    <child link="zed2i_camera" />
+
+    
+    <origin xyz="0 0.228 0.050" rpy="0 0 3.14159265" />
+
+  </joint>
+  
+
+  
+  <link name="zed2i_left_camera_frame" />
+
+  <joint name="zed2i_left_camera_joint" type="fixed">
+    <parent link="zed2i_camera" />
+    <child link="zed2i_left_camera_frame" />
+    <origin xyz="0.060 0 0" rpy="0 0 0" />
+  </joint>
+
+
+  
+  <link name="zed2i_left_camera_optical_frame" />
+
+  <joint name="zed2i_left_camera_optical_joint" type="fixed">
+    <parent link="zed2i_left_camera_frame" />
+    <child link="zed2i_left_camera_optical_frame" />
+    <origin xyz="0 0 0" rpy="-1.5707963 0 -1.5707963" />
+  </joint>
+
+
+  
+  <link name="zed2i_right_camera_frame" />
+
+  <joint name="zed2i_right_camera_joint" type="fixed">
+    <parent link="zed2i_camera" />
+    <child link="zed2i_right_camera_frame" />
+    <origin xyz="-0.060 0 0" rpy="0 0 0" />
+  </joint>
+
+
+  
+  <link name="zed2i_right_camera_optical_frame" />
+
+  <joint name="zed2i_right_camera_optical_joint" type="fixed">
+    <parent link="zed2i_right_camera_frame" />
+    <child link="zed2i_right_camera_optical_frame" />
+    <origin xyz="0 0 0" rpy="-1.5707963 0 -1.5707963" />
+  </joint>
+
+  <!-- Pixhawk Cube Orange+ IMU frame (REP-103: +X Forward, +Y Left, +Z Up) -->
+  <link name="imu_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <box size="0.060 0.042 0.024" />
+      </geometry>
+      <material name="pixhawk_orange">
+        <color rgba="0.95 0.42 0.05 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <box size="0.060 0.042 0.024" />
+      </geometry>
+    </collision>
+  </link>
+
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="imu_link" />
+    <!-- Mounted atop chassis deck (z_top ~0.083m). Adjust xyz/rpy to match physical Cube orientation -->
+    <origin xyz="0.0 0.0 0.095" rpy="0 0 0" />
+  </joint>
+
+  <!-- Emlid GNSS Antenna & Mast (REP-103: +X Forward, +Y Left, +Z Up) -->
+  <link name="gps_mast_link">
+    <visual>
+      <origin xyz="0 0 -0.13" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.012" length="0.26" />
+      </geometry>
+      <material name="mast_aluminum">
+        <color rgba="0.72 0.75 0.78 1" />
+      </material>
+    </visual>
+  </link>
+
+  <joint name="gps_mast_joint" type="fixed">
+    <parent link="gps_link" />
+    <child link="gps_mast_link" />
+    <origin xyz="0 0 0" rpy="0 0 0" />
+  </joint>
+
+  <link name="gps_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.065" length="0.045" />
+      </geometry>
+      <material name="emlid_white">
+        <color rgba="0.92 0.94 0.96 1" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry>
+        <cylinder radius="0.065" length="0.045" />
+      </geometry>
+    </collision>
+  </link>
+
+  <joint name="gps_joint" type="fixed">
+    <parent link="base_link" />
+    <child link="gps_link" />
+    <!-- Adjust xyz to match physical GNSS antenna phase center relative to base_link -->
+    <origin xyz="0.0 0.0 0.35" rpy="0 0 0" />
+  </joint>
+</robot>

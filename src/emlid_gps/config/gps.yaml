@@ -1,4 +1,15 @@
 nmea_navsat_driver:
   ros__parameters:
     frame_id: "gps_link"
-    use RMC: true
+    useRMC: false
+    port: "/dev/ttyACM0"
+    baud: 115200
+    reconnect_interval_sec: 2.0
+    # Estimated position errors (metres) used when GST sentences are not enabled
+    # Note: epe_quality0 must be an integer (upstream driver.py declares 1000000)
+    epe_quality0: 1000000
+    epe_quality1: 4.0
+    epe_quality2: 0.5
+    epe_quality4: 0.02
+    epe_quality5: 1.5
+    epe_quality9: 3.0

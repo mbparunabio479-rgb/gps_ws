@@ -1,0 +1,39 @@
+navigation_controller:
+  ros__parameters:
+    control_rate_hz: 20.0
+    dry_run: false
+    frame_id: "odom"
+
+    # Goal tolerance (metres).
+    # Stage 1 final target: 0.05 m (after RTK + field validation).
+    # Initial physical test recommendation: 0.50 m.
+    goal_tolerance: 0.50
+
+    # Heading tolerances (degrees)
+    heading_tolerance_deg: 5.0
+    realign_threshold_deg: 20.0
+    angular_deadband_deg: 1.5
+
+    # Speed limits (m/s and rad/s) — conservative initial values for physical testing
+    max_linear_speed: 0.30
+    min_linear_speed: 0.05
+    max_angular_speed: 0.30
+    min_effective_angular_speed: 0.12
+
+    # Final approach profile
+    final_approach_distance: 2.0
+    final_approach_speed: 0.08
+
+    # Controller gains & acceleration limits
+    linear_kp: 0.50
+    heading_kp: 0.80
+    max_linear_accel: 0.40
+    max_linear_decel: 0.80
+    max_angular_accel: 0.80
+
+    # Goal verification & timeouts
+    goal_verification_duration: 3.0
+    max_goal_verify_speed: 0.15
+    rotation_timeout_sec: 30.0
+    require_esp32_heartbeat: false
+    esp32_heartbeat_timeout: 1.0

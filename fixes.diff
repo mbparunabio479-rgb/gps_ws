@@ -1,0 +1,142 @@
+--- a/navigation_controller.py
++++ b/navigation_controller.py
+@@ -483,7 +483,7 @@
+         self._publish_zero_cmd()
+ 
+     def trigger_estop(self, reason: str) -> None:
+-        self.safety.trigger_estop(self._now_sec(), reason)
++        self.safety.trigger_estop(reason)
+         self.fsm.trigger_estop(self._now_sec(), reason)
+         self._publish_zero_cmd()
+         self.get_logger().error(f'EMERGENCY STOP TRIGGERED: {reason}')
+--- a/serial_bridge.py
++++ b/serial_bridge.py
+@@ -43,6 +43,8 @@
+         self.declare_parameter('angular_cmd_scale', 1.0)
+         self.declare_parameter('max_linear_speed', 0.30)
+         self.declare_parameter('max_angular_speed', 0.30)
++        self.declare_parameter('wheel_separation', 0.5356)
++        self.declare_parameter('estop_clear_burst_sec', 1.0)
+         self.declare_parameter('invert_linear', False)
+         self.declare_parameter('invert_angular', False)
+ 
+@@ -61,6 +63,8 @@
+         self.angular_cmd_scale = float(self.get_parameter('angular_cmd_scale').value)
+         self.max_linear_speed = float(self.get_parameter('max_linear_speed').value)
+         self.max_angular_speed = float(self.get_parameter('max_angular_speed').value)
++        self.wheel_separation = float(self.get_parameter('wheel_separation').value)
++        self.estop_clear_burst_sec = float(self.get_parameter('estop_clear_burst_sec').value)
+         self.invert_linear = bool(self.get_parameter('invert_linear').value)
+         self.invert_angular = bool(self.get_parameter('invert_angular').value)
+ 
+@@ -71,7 +75,7 @@
+         self._latest_ang = 0.0
+         self._last_cmd_time = -1.0
+         self._nav_state = NavState.WAITING_FOR_SENSORS.value
+-        self._pending_clear_estop = False
++        self._clear_estop_until = -1.0  # send CLEAR_ESTOP for a short burst after operator reset
+         self._last_rx_stat_time = -1.0
+ 
+         self.conn_pub = self.create_publisher(Bool, '/esp32/connected', 10)
+@@ -97,11 +101,20 @@
+         self._last_cmd_time = time.monotonic()
+ 
+     def _on_nav_state(self, msg: String) -> None:
+-        self._nav_state = msg.data.strip()
++        new_state = msg.data.strip()
++        if (
++            self._nav_state == NavState.EMERGENCY_STOP.value
++            and new_state != NavState.EMERGENCY_STOP.value
++        ):
++            # The FSM only leaves EMERGENCY_STOP via explicit operator reset (service OR topic).
++            # Keying off this transition removes the race with /navigation/command RESET and
++            # also covers the service path, which never reaches this node as a topic message.
++            self._clear_estop_until = time.monotonic() + self.estop_clear_burst_sec
++        self._nav_state = new_state
+ 
+     def _on_nav_cmd(self, msg: String) -> None:
+         if msg.data.strip().upper() == 'RESET':
+-            self._pending_clear_estop = True
++            self._clear_estop_until = time.monotonic() + self.estop_clear_burst_sec
+ 
+     def _twist_to_normalized(self, lin_x: float, ang_z: float) -> tuple[float, float]:
+         lin_clamped = max(-self.max_linear_speed, min(self.max_linear_speed, lin_x))
+@@ -112,9 +125,14 @@
+             if self.max_linear_speed > 1e-6
+             else 0.0
+         )
++        # Differential-drive kinematics: each wheel gets +/- angular.z * (track_width / 2) in m/s,
++        # normalised by the SAME full-scale wheel speed as the linear term. (Previously angular
++        # was normalised by max_angular_speed, so 0.3 rad/s commanded full-speed counter-rotation.)
++        # angular_cmd_scale absorbs skid-steer slip: tune it on the bench (typically > 1.0).
+         ang_norm = (
+-            (ang_clamped / self.max_angular_speed) * self.angular_cmd_scale
+-            if self.max_angular_speed > 1e-6
++            (ang_clamped * 0.5 * self.wheel_separation / self.max_linear_speed)
++            * self.angular_cmd_scale
++            if self.max_linear_speed > 1e-6
+             else 0.0
+         )
+         if self.invert_linear:
+@@ -162,9 +180,8 @@
+         flags = FLAG_NONE
+         if estop_flag:
+             flags |= FLAG_ESTOP
+-        if self._pending_clear_estop:
++        if not estop_flag and now <= self._clear_estop_until:
+             flags |= FLAG_CLEAR_ESTOP
+-            self._pending_clear_estop = False
+ 
+         # Only assert AUTONOMOUS mode when actively navigating, holding zero in nav, or teleop passthrough
+         mode = MODE_AUTONOMOUS if (active_motion or self._nav_state in (
+--- a/laptop_esp32_test.py
++++ b/laptop_esp32_test.py
+@@ -13,15 +13,26 @@
+ 
+ import serial
+ 
+-from irc_gps_navigation.serial_protocol import (
+-    FLAG_CLEAR_ESTOP,
+-    FLAG_ESTOP,
+-    FLAG_NONE,
+-    MODE_AUTONOMOUS,
+-    MODE_MANUAL,
+-    encode_command_frame,
+-    parse_status_line,
+-)
++try:  # installed ROS package
++    from irc_gps_navigation.serial_protocol import (
++        FLAG_CLEAR_ESTOP,
++        FLAG_ESTOP,
++        FLAG_NONE,
++        MODE_AUTONOMOUS,
++        MODE_MANUAL,
++        encode_command_frame,
++        parse_status_line,
++    )
++except ModuleNotFoundError:  # standalone: serial_protocol.py sitting next to this script
++    from serial_protocol import (
++        FLAG_CLEAR_ESTOP,
++        FLAG_ESTOP,
++        FLAG_NONE,
++        MODE_AUTONOMOUS,
++        MODE_MANUAL,
++        encode_command_frame,
++        parse_status_line,
++    )
+ 
+ 
+ def main() -> int:
+@@ -104,7 +115,11 @@
+             if not parts:
+                 continue
+             cmd = parts[0]
+-            val = float(parts[1]) if len(parts) > 1 else 0.2
++            try:
++                val = float(parts[1]) if len(parts) > 1 else 0.2
++            except ValueError:
++                print('Speed must be a number 0.0..1.0')
++                continue
+             val = max(0.0, min(1.0, val))
+ 
+             with lock:

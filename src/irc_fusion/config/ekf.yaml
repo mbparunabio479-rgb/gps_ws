@@ -1,41 +1,46 @@
 # robot_localization EKF node — fuses /mavros/imu/data + odometry/gps
 #
-# IMU frame:  base_link  (MAVROS default for Cube Orange+)
-# GPS frame:  gps_link   (emlid_gps launch sets frame_id: gps_link)
-# World frame: odom (local, metric, origin = first GPS fix)
+# Architecture (Stage 1 — No Wheel Encoders):
+#   - World frame: odom (local ENU metric frame, origin = first valid GPS fix)
+#   - EKF publishes: /odometry/filtered + TF (odom -> base_link)
+#   - navsat_transform_node uses raw/corrected /mavros/imu/data (use_odometry_yaw: false)
+#     to avoid circular dependency with EKF output.
+#   - Stage 2 upgrade path: when wheel encoders + Livox MID-360 are added, split into
+#     ekf_local (odom -> base_link from wheels + IMU) and ekf_global (map -> odom from GPS).
+#
+# IMPORTANT: Linear accelerations (ax, ay) are intentionally DISABLED in Stage 1.
+#   Without wheel encoder velocity feedback, fusing raw IMU linear acceleration
+#   double-integrates gravity leakage (from rover pitch/roll) and motor vibration
+#   bias into unbounded velocity/position drift between GPS updates.
 #
 # State vector: [x, y, z, roll, pitch, yaw, vx, vy, vz, vroll, vpitch, vyaw, ax, ay, az]
-# Indices:        0  1  2    3     4    5    6   7   8    9      10      11   12  13  14
 
 ekf_filter_node:
   ros__parameters:
     frequency: 50.0
-    sensor_timeout: 0.1
-    two_d_mode: true          # rover operates on flat ground — ignore roll/pitch/z
+    sensor_timeout: 0.2
+    two_d_mode: true          # 4WD skid-steer outdoor rover on flat/mild terrain
 
     map_frame:       map
     odom_frame:      odom
     base_link_frame: base_link
-    world_frame:     odom     # EKF produces odom->base_link TF
+    world_frame:     odom     # Produces odom -> base_link TF
 
     publish_tf: true
     publish_acceleration: false
 
     # ----------------------------------------------------------------
-    # IMU: /mavros/imu/data
-    #   Provides: orientation (roll, pitch, yaw)
-    #             angular velocity (vroll, vpitch, vyaw)
-    #             linear acceleration (ax, ay, az)
-    #
-    # With two_d_mode: true we fuse only yaw (index 5) and vyaw (index 11).
-    # Linear acceleration (ax, ay) helps propagate between GPS updates.
+    # IMU: /mavros/imu/data (Pixhawk Cube Orange+ ArduPilot EKF3)
+    #   Fuses ONLY yaw (index 5). ArduPilot EKF3 already integrates the
+    #   1.6 kHz gyro internally; keeping vyaw=false prevents robot_localization
+    #   from phantom-spinning odom->base_link if MAVROS drops a packet.
     # ----------------------------------------------------------------
     imu0: /mavros/imu/data
-    imu0_config: [false, false, false,   # x, y, z position
+    imu0_config: [false, false, false,   # x, y, z
                   false, false,  true,   # roll, pitch, yaw
                   false, false, false,   # vx, vy, vz
-                  false, false,  true,   # vroll, vpitch, vyaw
-                   true,  true, false]   # ax, ay, az
+                  false, false, false,   # vroll, vpitch, vyaw (disabled to prevent drift/spin on dropout)
+                  false, false, false]   # ax, ay, az (DISABLED: no wheel odom)
     imu0_queue_size: 10
     imu0_nodelay: true
     imu0_differential: false
@@ -43,12 +48,11 @@ ekf_filter_node:
     imu0_remove_gravitational_acceleration: true
 
     # ----------------------------------------------------------------
-    # GPS odometry: odometry/gps  (published by navsat_transform_node)
-    #   Provides: x, y Cartesian position in the local ENU frame
-    #             (origin = first GPS fix, ENU aligned)
+    # GPS Cartesian Odometry: odometry/gps (from navsat_transform_node)
+    #   Fuses x, y in local ENU odom frame.
     # ----------------------------------------------------------------
     odom0: odometry/gps
-    odom0_config: [ true,  true, false,   # x, y position (from GPS UTM)
+    odom0_config: [ true,  true, false,   # x, y position
                    false, false, false,   # roll, pitch, yaw
                    false, false, false,   # vx, vy, vz
                    false, false, false,   # vroll, vpitch, vyaw
@@ -60,35 +64,35 @@ ekf_filter_node:
 
     use_control: false
 
-    # Process noise: allow generous position/velocity uncertainty for outdoor rover
+    # Process noise covariance (tuned for 5-10 Hz RTK/GNSS + 50 Hz Pixhawk IMU)
     process_noise_covariance: [1e-2,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
                                 0.0, 1e-2,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
                                 0.0,  0.0, 1e-3,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
                                 0.0,  0.0,  0.0, 1e-4,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
                                 0.0,  0.0,  0.0,  0.0, 1e-4,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
-                                0.0,  0.0,  0.0,  0.0,  0.0, 1e-4,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
-                                0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-3,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
-                                0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-3,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                                0.0,  0.0,  0.0,  0.0,  0.0, 1e-3,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                                0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 5e-3,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                                0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 5e-3,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
                                 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-3,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
                                 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-4,  0.0,  0.0,  0.0,  0.0,  0.0,
                                 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-4,  0.0,  0.0,  0.0,  0.0,
-                                0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-4,  0.0,  0.0,  0.0,
+                                0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-2,  0.0,  0.0,  0.0,
                                 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-2,  0.0,  0.0,
                                 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-2,  0.0,
                                 0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-2]
 
     initial_estimate_covariance: [1.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
                                    0.0, 1.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
-                                   0.0,  0.0, 1e-9,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
-                                   0.0,  0.0,  0.0, 1e-9,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
-                                   0.0,  0.0,  0.0,  0.0, 1e-9,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
-                                   0.0,  0.0,  0.0,  0.0,  0.0,  1e5,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
-                                   0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
-                                   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
-                                   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-9,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
-                                   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-9,  0.0,  0.0,  0.0,  0.0,  0.0,
-                                   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-9,  0.0,  0.0,  0.0,  0.0,
-                                   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-9,  0.0,  0.0,  0.0,
-                                   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-9,  0.0,  0.0,
-                                   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-9,  0.0,
-                                   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-9]
+                                   0.0,  0.0, 1e-6,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                                   0.0,  0.0,  0.0, 1e-6,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                                   0.0,  0.0,  0.0,  0.0, 1e-6,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                                   0.0,  0.0,  0.0,  0.0,  0.0,  1.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                                   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.5,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                                   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.5,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                                   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-6,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,
+                                   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-6,  0.0,  0.0,  0.0,  0.0,  0.0,
+                                   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-6,  0.0,  0.0,  0.0,  0.0,
+                                   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.1,  0.0,  0.0,  0.0,
+                                   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-3,  0.0,  0.0,
+                                   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-3,  0.0,
+                                   0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0,  0.0, 1e-3]
