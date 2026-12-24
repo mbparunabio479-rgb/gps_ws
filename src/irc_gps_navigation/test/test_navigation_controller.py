@@ -103,6 +103,29 @@ def test_localization_monitor_distinguishes_rtk_fix_vs_float():
     assert h_nocov.gps_quality_ok is True
 
 
+def test_single_fix_accepts_single_and_upgrades_to_rtk():
+    mon = LocalizationMonitor(
+        LocalizationParams(
+            position_update_timeout=2.5,
+            imu_update_timeout=1.5,
+            min_gps_quality='SINGLE_FIX',
+            max_position_covariance=0.0,
+        )
+    )
+    mon.update_imu_quaternion(0.0, 0.0, 0.0, 1.0, 0.0, stamp_sec=10.0)
+    mon.update_gps(11.0, 76.9, 300.0, navsat_status=0, covariance_xx=25.0, covariance_yy=25.0, covariance_type=1, stamp_sec=10.0)
+
+    # NO_FIX rejected
+    mon.update_gga_quality(0, stamp_sec=10.0, satellites=2)
+    assert mon.evaluate(now_sec=10.1).gps_quality_ok is False
+
+    # SINGLE (GPS_3D = 1), RTK_FLOAT (5), and RTK_FIX (4) all accepted
+    for q_code in (1, 2, 5, 4):
+        mon.update_gga_quality(q_code, stamp_sec=10.0, satellites=8)
+        h = mon.evaluate(now_sec=10.1)
+        assert h.gps_quality_ok is True
+
+
 def test_safety_manager_estop_and_ramping():
     safety = SafetyManager(
         SafetyParams(
@@ -131,3 +154,49 @@ def test_safety_manager_estop_and_ramping():
     assert safety.estop_active is False
     assert safety.armed is False
     assert safety.arm() is True
+
+
+def test_safety_manager_coast_never_bypasses_estop_or_imu():
+    from irc_gps_navigation.localization_monitor import LocalizationHealth
+    safety = SafetyManager(SafetyParams(require_esp32_heartbeat=False))
+    bad_gps_good_imu = LocalizationHealth(
+        sensors_available=True,
+        gps_valid=False,
+        gps_quality_ok=False,
+        imu_valid=True,
+        gps_quality=GpsQuality.NO_FIX,
+        gps_quality_label='NO_FIX',
+        gps_age_sec=2.0,
+        imu_age_sec=0.05,
+        horizontal_cov_m2=100.0,
+        failure_reason='NO_FIX',
+    )
+    bad_imu = LocalizationHealth(
+        sensors_available=True,
+        gps_valid=False,
+        gps_quality_ok=False,
+        imu_valid=False,
+        gps_quality=GpsQuality.NO_FIX,
+        gps_quality_label='NO_FIX',
+        gps_age_sec=2.0,
+        imu_age_sec=5.0,
+        horizontal_cov_m2=100.0,
+        failure_reason='IMU stale',
+    )
+    # Disarmed -> blocked even with allow_gps_coast=True
+    allowed, _ = safety.check_motion_allowed(bad_gps_good_imu, 10.0, False, allow_gps_coast=True)
+    assert allowed is False
+
+    # Armed + valid IMU + coast -> allowed
+    safety.arm()
+    allowed, _ = safety.check_motion_allowed(bad_gps_good_imu, 10.0, False, allow_gps_coast=True)
+    assert allowed is True
+
+    # Armed + bad IMU + coast -> blocked!
+    allowed, _ = safety.check_motion_allowed(bad_imu, 10.0, False, allow_gps_coast=True)
+    assert allowed is False
+
+    # E-STOP + valid IMU + coast -> MUST BE BLOCKED!
+    safety.trigger_estop('Operator E-STOP')
+    allowed, _ = safety.check_motion_allowed(bad_gps_good_imu, 10.0, False, allow_gps_coast=True)
+    assert allowed is False

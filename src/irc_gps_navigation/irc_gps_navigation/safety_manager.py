@@ -94,16 +94,25 @@ class SafetyManager:
         health: LocalizationHealth,
         now_sec: float,
         dry_run: bool,
+        allow_gps_coast: bool = False,
     ) -> Tuple[bool, str]:
-        """Return (allowed, reason). Never permits motion unless every safety gate passes."""
+        """Return (allowed, reason). Never permits motion unless every safety gate passes.
+
+        When allow_gps_coast is True (bounded transient GPS dropout grace window),
+        GPS validity/quality checks are relaxed, while E-STOP, armed state,
+        Pixhawk IMU validity, and ESP32 link checks remain strictly enforced.
+        """
         if self._estop_active:
             return False, f'EMERGENCY_STOP: {self._estop_reason}'
         if not self._armed:
             return False, 'Rover not armed'
-        if not (health.gps_valid and health.imu_valid):
-            return False, f'Sensor failure: {health.failure_reason}'
-        if not health.gps_quality_ok:
-            return False, f'GPS quality insufficient: {health.failure_reason}'
+        if not health.imu_valid:
+            return False, f'Pixhawk IMU failure: {health.failure_reason}'
+        if not allow_gps_coast:
+            if not health.gps_valid:
+                return False, f'GPS failure: {health.failure_reason}'
+            if not health.gps_quality_ok:
+                return False, f'GPS quality insufficient: {health.failure_reason}'
         esp_ok, esp_reason = self.is_esp32_healthy(now_sec, dry_run)
         if not esp_ok:
             return False, esp_reason

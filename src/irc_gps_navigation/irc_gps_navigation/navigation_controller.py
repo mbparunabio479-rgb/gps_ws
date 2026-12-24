@@ -8,7 +8,7 @@ from typing import Optional, Tuple
 
 from geometry_msgs.msg import Point, PoseStamped, Twist
 from mavros_msgs.srv import StreamRate
-from nav_msgs.msg import Odometry
+from nav_msgs.msg import Odometry, Path
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
@@ -33,6 +33,7 @@ from irc_gps_navigation.localization_monitor import (
     LocalizationParams,
 )
 from irc_gps_navigation.navigation_state_machine import (
+    ACTIVE_MOTION_STATES,
     NavigationStateMachine,
     NavState,
     StateMachineParams,
@@ -150,18 +151,26 @@ class GpsWaypointNavigatorNode(Node):
         self.declare_parameter('position_update_timeout', 1.0)
         self.declare_parameter('imu_update_timeout', 0.5)
         self.declare_parameter('gga_quality_timeout', 2.0)
-        self.declare_parameter('min_gps_quality', 'RTK_FIX')
-        self.declare_parameter('max_position_covariance', 1.0)
+        self.declare_parameter('min_gps_quality', 'SINGLE_FIX')
+        self.declare_parameter('max_position_covariance', 0.0)
         self.declare_parameter('require_explicit_gga_for_rtk', True)
         self.declare_parameter('goal_verification_duration', 3.0)
         self.declare_parameter('max_goal_verify_speed', 0.15)
         self.declare_parameter('rotation_timeout_sec', 30.0)
         self.declare_parameter('require_esp32_heartbeat', True)
         self.declare_parameter('esp32_heartbeat_timeout', 1.0)
+        self.declare_parameter('gps_dropout_grace_sec', 3.0)
+        self.declare_parameter('coast_max_speed', 0.15)
         self.declare_parameter('frame_id', 'odom')
 
         self.dry_run: bool = bool(self.get_parameter('dry_run').value)
         self.frame_id: str = str(self.get_parameter('frame_id').value)
+        self.gps_dropout_grace_sec: float = max(
+            0.0, float(self.get_parameter('gps_dropout_grace_sec').value)
+        )
+        self.coast_max_speed: float = max(
+            0.0, float(self.get_parameter('coast_max_speed').value)
+        )
         rate_hz: float = float(self.get_parameter('control_rate_hz').value)
 
         goal_tol = float(self.get_parameter('goal_tolerance').value)
@@ -262,11 +271,20 @@ class GpsWaypointNavigatorNode(Node):
         self._trail_points: deque = deque(maxlen=400)
         self._last_tick_sec: Optional[float] = None
         self._last_reported_goal_reached: bool = False
+        self._last_valid_gps_sec: Optional[float] = None
+        self._last_valid_local_xy: Optional[Tuple[float, float]] = None
+        self._last_valid_goal_local_xy: Optional[Tuple[float, float]] = None
+        self._start_local_xy: Optional[Tuple[float, float]] = None
+        self._last_valid_distance_m: Optional[float] = None
+        self._last_valid_target_heading: Optional[float] = None
+        self._dr_local_xy: Optional[Tuple[float, float]] = None
+        self._last_cmd_lin: float = 0.0
 
         # Publishers
         self.cmd_vel_pub = self.create_publisher(Twist, '/cmd_vel', 10)
         self.current_pose_pub = self.create_publisher(PoseStamped, '/gps/current_pose', 10)
         self.goal_pose_pub = self.create_publisher(PoseStamped, '/gps/goal_pose', 10)
+        self.path_pub = self.create_publisher(Path, '/navigation/path', 10)
         self.dist_pub = self.create_publisher(Float64, '/navigation/distance_to_goal', 10)
         self.heading_err_pub = self.create_publisher(Float64, '/navigation/heading_error', 10)
         self.state_pub = self.create_publisher(String, '/navigation/state', 10)
@@ -442,6 +460,23 @@ class GpsWaypointNavigatorNode(Node):
         self._goal_lon = longitude
         self._goal_utm = goal_utm
         self._last_reported_goal_reached = False
+        self._start_local_xy = None
+        self._last_valid_goal_local_xy = None
+        self._dr_local_xy = None
+        gps = self.loc_monitor.latest_gps
+        if gps is not None and self.loc_monitor.evaluate(self._now_sec()).gps_valid:
+            if not self.converter.has_origin:
+                self.converter.set_origin_from_latlon(gps.latitude, gps.longitude)
+            lx, ly = self.converter.to_local_enu(gps.latitude, gps.longitude)
+            cur_u, goal_u, _ = self.converter.project_pair_consistent_utm(
+                gps.latitude, gps.longitude, latitude, longitude
+            )
+            dx, dy, _ = self.converter.compute_vector_and_distance(
+                cur_u.easting, cur_u.northing, goal_u.easting, goal_u.northing
+            )
+            self._start_local_xy = (lx, ly)
+            self._last_valid_local_xy = (lx, ly)
+            self._last_valid_goal_local_xy = (lx + dx, ly + dy)
         self.safety.disarm()
         self.fsm.set_goal(self._now_sec())
         self.get_logger().info(
@@ -478,9 +513,16 @@ class GpsWaypointNavigatorNode(Node):
         self._goal_lat = None
         self._goal_lon = None
         self._goal_utm = None
+        self._start_local_xy = None
+        self._last_valid_goal_local_xy = None
+        self._dr_local_xy = None
         self.safety.disarm()
         self.fsm.request_cancel(self._now_sec())
         self._publish_zero_cmd()
+        empty_path = Path()
+        empty_path.header.stamp = self.get_clock().now().to_msg()
+        empty_path.header.frame_id = self.frame_id
+        self.path_pub.publish(empty_path)
 
     def trigger_estop(self, reason: str) -> None:
         self.safety.trigger_estop(reason)
@@ -561,10 +603,65 @@ class GpsWaypointNavigatorNode(Node):
                 goal_local_x = local_x + dx
                 goal_local_y = local_y + dy
                 target_heading = self.heading_ctrl.compute_target_heading(dx, dy)
+                self._last_valid_gps_sec = now
+                self._last_valid_local_xy = (local_x, local_y)
+                self._last_valid_goal_local_xy = (goal_local_x, goal_local_y)
+                if self._start_local_xy is None:
+                    self._start_local_xy = (local_x, local_y)
+                self._dr_local_xy = (local_x, local_y)
+                self._last_valid_distance_m = distance_m
+                self._last_valid_target_heading = target_heading
                 if current_yaw is not None:
                     heading_error = self.heading_ctrl.compute_heading_error(
                         target_heading, current_yaw
                     )
+            else:
+                self._last_valid_local_xy = (local_x, local_y)
+                self._dr_local_xy = (local_x, local_y)
+
+        coasting_on_imu = False
+        gps_dropout_sec = 0.0
+        if (
+            not (health.gps_valid and health.gps_quality_ok)
+            and self.safety.armed
+            and not self.safety.estop_active
+            and self.fsm.state in ACTIVE_MOTION_STATES
+            and health.imu_valid
+            and current_yaw is not None
+            and self._last_valid_gps_sec is not None
+            and self._last_valid_goal_local_xy is not None
+            and self.gps_dropout_grace_sec > 0.0
+            and (now - self._last_valid_gps_sec) <= self.gps_dropout_grace_sec
+        ):
+            coasting_on_imu = True
+            gps_dropout_sec = now - self._last_valid_gps_sec
+            # Bounded dead-reckoning using commanded forward velocity + Pixhawk ENU yaw
+            base_xy = self._dr_local_xy or self._last_valid_local_xy
+            if base_xy is not None:
+                est_x = base_xy[0] + self._last_cmd_lin * math.cos(current_yaw) * dt
+                est_y = base_xy[1] + self._last_cmd_lin * math.sin(current_yaw) * dt
+                self._dr_local_xy = (est_x, est_y)
+                local_x, local_y = est_x, est_y
+                goal_local_x, goal_local_y = self._last_valid_goal_local_xy
+                dx, dy, distance_m = self.converter.compute_vector_and_distance(
+                    local_x, local_y, goal_local_x, goal_local_y
+                )
+                target_heading = self.heading_ctrl.compute_target_heading(dx, dy)
+                heading_error = self.heading_ctrl.compute_heading_error(
+                    target_heading, current_yaw
+                )
+                self.get_logger().warn(
+                    f'GPS dropout ({gps_dropout_sec:.1f}s / {self.gps_dropout_grace_sec:.1f}s): '
+                    f'dead-reckoning on straight path + Pixhawk yaw (dist={distance_m:.2f} m).',
+                    throttle_duration_sec=1.0,
+                )
+            else:
+                coasting_on_imu = False
+        elif not health.gps_valid and self._last_valid_goal_local_xy is not None:
+            # Keep cached goal visible in RViz even when stopped/waiting
+            goal_local_x, goal_local_y = self._last_valid_goal_local_xy
+            if self._last_valid_local_xy is not None:
+                local_x, local_y = self._last_valid_local_xy
 
         combined_failure = health.failure_reason
         if not esp_ok:
@@ -573,8 +670,8 @@ class GpsWaypointNavigatorNode(Node):
         state = self.fsm.step(
             now_sec=now,
             sensors_available=health.sensors_available,
-            sensors_valid=(health.gps_valid and health.imu_valid),
-            gps_quality_ok=health.gps_quality_ok,
+            sensors_valid=((health.gps_valid or coasting_on_imu) and health.imu_valid),
+            gps_quality_ok=(health.gps_quality_ok or coasting_on_imu),
             esp32_ok=esp_ok,
             distance_m=distance_m,
             heading_error_rad=heading_error,
@@ -595,7 +692,9 @@ class GpsWaypointNavigatorNode(Node):
                 f'quality={health.gps_quality_label})'
             )
 
-        allow_motion, _ = self.safety.check_motion_allowed(health, now, self.dry_run)
+        allow_motion, _ = self.safety.check_motion_allowed(
+            health, now, self.dry_run, allow_gps_coast=coasting_on_imu
+        )
         if distance_m is not None and heading_error is not None:
             raw_lin, raw_ang = self.control_law.compute_desired_velocity(
                 state=state,
@@ -603,6 +702,8 @@ class GpsWaypointNavigatorNode(Node):
                 heading_error_rad=heading_error,
                 dt=dt,
             )
+            if coasting_on_imu:
+                raw_lin = min(raw_lin, self.coast_max_speed)
         else:
             raw_lin, raw_ang = 0.0, 0.0
 
@@ -612,6 +713,7 @@ class GpsWaypointNavigatorNode(Node):
             dt=dt,
             allow_motion=allow_motion,
         )
+        self._last_cmd_lin = cmd_lin
 
         twist = Twist()
         twist.linear.x = cmd_lin
@@ -632,6 +734,8 @@ class GpsWaypointNavigatorNode(Node):
             heading_error=heading_error,
             cmd_lin=cmd_lin,
             cmd_ang=cmd_ang,
+            coasting_on_imu=coasting_on_imu,
+            gps_dropout_sec=gps_dropout_sec,
         )
 
     def _publish_telemetry(
@@ -649,6 +753,8 @@ class GpsWaypointNavigatorNode(Node):
         heading_error: Optional[float],
         cmd_lin: float,
         cmd_ang: float,
+        coasting_on_imu: bool = False,
+        gps_dropout_sec: float = 0.0,
     ) -> None:
         stamp = self.get_clock().now().to_msg()
 
@@ -685,6 +791,29 @@ class GpsWaypointNavigatorNode(Node):
             goal_msg.pose.position.y = goal_local_y
             goal_msg.pose.orientation.w = 1.0
             self.goal_pose_pub.publish(goal_msg)
+
+        # Publish straight-line reference path from start -> goal for RViz
+        start_xy = self._start_local_xy
+        if start_xy is not None and goal_local_x is not None and goal_local_y is not None:
+            path_msg = Path()
+            path_msg.header.stamp = stamp
+            path_msg.header.frame_id = self.frame_id
+            sx, sy = start_xy
+            yaw_path = math.atan2(goal_local_y - sy, goal_local_x - sx)
+            qz = math.sin(0.5 * yaw_path)
+            qw = math.cos(0.5 * yaw_path)
+            steps = 20
+            for i in range(steps + 1):
+                t = i / float(steps)
+                ps = PoseStamped()
+                ps.header.stamp = stamp
+                ps.header.frame_id = self.frame_id
+                ps.pose.position.x = sx + t * (goal_local_x - sx)
+                ps.pose.position.y = sy + t * (goal_local_y - sy)
+                ps.pose.orientation.z = qz
+                ps.pose.orientation.w = qw
+                path_msg.poses.append(ps)
+            self.path_pub.publish(path_msg)
 
         self._publish_markers(
             stamp=stamp,
@@ -724,6 +853,8 @@ class GpsWaypointNavigatorNode(Node):
             'goal_tolerance_m': self.fsm.params.goal_tolerance,
             'cmd_linear_x': round(cmd_lin, 4),
             'cmd_angular_z': round(cmd_ang, 4),
+            'coasting_on_imu': coasting_on_imu,
+            'gps_dropout_sec': round(gps_dropout_sec, 2),
             'failure_reason': health.failure_reason,
         }
         status_msg = String()

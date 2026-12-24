@@ -32,6 +32,20 @@ QUALITY_LABELS = {
 }
 
 QUALITY_LEVEL_SETS = {
+    'SINGLE_FIX': {
+        GpsQuality.GPS_3D,
+        GpsQuality.DGPS,
+        GpsQuality.RTK_FLOAT,
+        GpsQuality.RTK_FIX,
+        GpsQuality.WAAS,
+    },
+    'SINGLE': {
+        GpsQuality.GPS_3D,
+        GpsQuality.DGPS,
+        GpsQuality.RTK_FLOAT,
+        GpsQuality.RTK_FIX,
+        GpsQuality.WAAS,
+    },
     'ANY_FIX': {
         GpsQuality.GPS_3D,
         GpsQuality.DGPS,
@@ -52,8 +66,8 @@ class LocalizationParams:
     position_update_timeout: float = 1.0
     imu_update_timeout: float = 0.5
     gga_quality_timeout: float = 2.0
-    min_gps_quality: str = 'RTK_FIX'
-    max_position_covariance: float = 1.0
+    min_gps_quality: str = 'SINGLE_FIX'
+    max_position_covariance: float = 0.0
     require_explicit_gga_for_rtk: bool = True
 
 
@@ -262,7 +276,7 @@ class LocalizationMonitor:
         quality = self._effective_gps_quality(now_sec)
         quality_label = QUALITY_LABELS.get(quality, 'UNKNOWN')
         required_key = self.params.min_gps_quality.upper()
-        allowed_set = QUALITY_LEVEL_SETS.get(required_key, QUALITY_LEVEL_SETS['RTK_FIX'])
+        allowed_set = QUALITY_LEVEL_SETS.get(required_key, QUALITY_LEVEL_SETS['SINGLE_FIX'])
 
         gps_quality_ok = False
         if gps_valid:

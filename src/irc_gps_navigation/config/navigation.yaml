@@ -37,3 +37,8 @@ navigation_controller:
     rotation_timeout_sec: 30.0
     require_esp32_heartbeat: false
     esp32_heartbeat_timeout: 1.0
+
+    # Short GPS dropout bridging using straight-line dead-reckoning + Pixhawk yaw
+    # Halts safely into SENSOR_FAILURE once dropout exceeds gps_dropout_grace_sec
+    gps_dropout_grace_sec: 3.0
+    coast_max_speed: 0.15

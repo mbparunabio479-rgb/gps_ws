@@ -22,8 +22,9 @@ def generate_launch_description():
     declare_enable_motors = DeclareLaunchArgument('enable_motors', default_value='true')
     declare_use_rviz = DeclareLaunchArgument('use_rviz', default_value='false')
     declare_goal_tol = DeclareLaunchArgument('goal_tolerance', default_value='2.0')
-    declare_min_qual = DeclareLaunchArgument('min_gps_quality', default_value='ANY_FIX')
+    declare_min_qual = DeclareLaunchArgument('min_gps_quality', default_value='SINGLE_FIX')
     declare_max_cov = DeclareLaunchArgument('max_position_covariance', default_value='0.0')
+    declare_gps_grace = DeclareLaunchArgument('gps_dropout_grace_sec', default_value='3.0')
     declare_start_sensors = DeclareLaunchArgument('start_sensors', default_value='true')
 
     pkg_nav = FindPackageShare('irc_gps_navigation')
@@ -76,6 +77,7 @@ def generate_launch_description():
                 'goal_tolerance': LaunchConfiguration('goal_tolerance'),
                 'min_gps_quality': LaunchConfiguration('min_gps_quality'),
                 'max_position_covariance': LaunchConfiguration('max_position_covariance'),
+                'gps_dropout_grace_sec': LaunchConfiguration('gps_dropout_grace_sec'),
             },
         ],
     )
@@ -118,6 +120,7 @@ def generate_launch_description():
         declare_goal_tol,
         declare_min_qual,
         declare_max_cov,
+        declare_gps_grace,
         declare_start_sensors,
         fusion_launch,
         robot_state_pub,

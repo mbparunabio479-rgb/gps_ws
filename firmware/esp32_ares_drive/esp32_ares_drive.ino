@@ -6,7 +6,7 @@
 
 // Set to 0 to force-disable direct ESP32 Bluetooth PS5 (e.g. when PS5 is on Laptop/AGX).
 // When 1, automatically enables PS5 Bluetooth if <ps5Controller.h> is installed in Arduino.
-#define ENABLE_ESP32_BT_PS5 1
+#define ENABLE_ESP32_BT_PS5 0
 
 #if ENABLE_ESP32_BT_PS5 && defined(__has_include)
   #if __has_include(<ps5Controller.h>)

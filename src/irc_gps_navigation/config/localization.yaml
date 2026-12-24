@@ -6,11 +6,11 @@ navigation_controller:
     gga_quality_timeout: 10.0
 
     # Required GPS solution quality:
-    #   "RTK_FIX"   -> GGA quality 4 only (recommended for 0.05 m competition target)
-    #   "RTK_FLOAT" -> GGA quality 4 or 5
-    #   "DGPS"      -> GGA quality 2, 4, 5, or 9
-    #   "ANY_FIX"   -> Any valid fix including SINGLE (GPS_3D, GGA=1)
-    min_gps_quality: "ANY_FIX"
+    #   "SINGLE_FIX" -> Accepts SINGLE (GPS_3D, GGA=1) and automatically uses
+    #                   DGPS (2), RTK_FLOAT (5), or RTK_FIX (4) whenever available.
+    #   "RTK_FLOAT"  -> GGA quality 4 or 5
+    #   "RTK_FIX"    -> GGA quality 4 only (for 0.05 m competition target with base station)
+    min_gps_quality: "SINGLE_FIX"
     max_position_covariance: 0.0
     require_explicit_gga_for_rtk: true
 
